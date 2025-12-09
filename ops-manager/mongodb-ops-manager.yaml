@@ -1,0 +1,21 @@
+---
+apiVersion: mongodb.com/v1
+kind: MongoDBOpsManager
+metadata:
+  name: om
+spec:
+  topology: SingleCluster
+  version: "8.0.15"
+  adminCredentials: om-admin-user-credentials
+  replicas: 1
+  applicationDatabase:
+    version: "8.0.15"
+    topology: MultiCluster
+    type: ReplicaSet
+    clusterSpecList:
+      - clusterName: "k3d-mongodb-local-member-cluster1"
+        members: 2
+      - clusterName: "k3d-mongodb-local-member-cluster2"
+        members: 1
+  backup:
+    enabled: false

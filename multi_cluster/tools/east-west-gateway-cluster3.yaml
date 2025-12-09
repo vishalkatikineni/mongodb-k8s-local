@@ -1,0 +1,89 @@
+apiVersion: install.istio.io/v1alpha1
+kind: IstioOperator
+metadata:
+  name: eastwest-cluster3
+spec:
+  revision: ""
+  profile: empty
+  components:
+    ingressGateways:
+    - name: istio-eastwestgateway
+      label:
+        istio: eastwestgateway
+        app: istio-eastwestgateway
+        topology.istio.io/network: network3
+      enabled: true
+      k8s:
+        env:
+        # traffic through this gateway should be routed inside the network
+        - name: ISTIO_META_REQUESTED_NETWORK_VIEW
+          value: network3
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+        overlays:
+        - kind: Deployment
+          name: istio-eastwestgateway
+          patches:
+          - path: spec.template.spec.containers[0].image
+            value: docker.io/istio/proxyv2:1.23.5
+          - path: spec.template.spec.containers[0].command
+            value:
+            - pilot-agent
+          - path: spec.template.spec.containers[0].args
+            value:
+            - proxy
+            - router
+            - --domain
+            - $(POD_NAMESPACE).svc.cluster.local
+            - --proxyLogLevel=warning
+            - --proxyComponentLogLevel=misc:error
+            - --log_output_level=default:info
+          - path: spec.template.spec.containers[0].volumeMounts
+            value:
+            - mountPath: /var/run/secrets/istio
+              name: istiod-ca-cert
+            - mountPath: /etc/istio/proxy
+              name: istio-envoy
+            - mountPath: /var/run/secrets/tokens
+              name: istio-token
+            - mountPath: /var/run/secrets/workload-spiffe-uds
+              name: workload-socket
+          - path: spec.template.spec.volumes
+            value:
+            - name: istiod-ca-cert
+              configMap:
+                name: istio-ca-root-cert
+            - name: istio-envoy
+              emptyDir: {}
+            - name: istio-token
+              projected:
+                sources:
+                - serviceAccountToken:
+                    audience: istio-ca
+                    expirationSeconds: 43200
+                    path: istio-token
+            - name: workload-socket
+              emptyDir: {}
+        service:
+          ports:
+          - name: status-port
+            port: 15021
+            targetPort: 15021
+          - name: tls
+            port: 15443
+            targetPort: 15443
+          - name: tls-istiod
+            port: 15012
+            targetPort: 15012
+          - name: tls-webhook
+            port: 15017
+            targetPort: 15017
+  values:
+    gateways:
+      istio-ingressgateway:
+        injectionTemplate: gateway
+    global:
+      network: network3
+

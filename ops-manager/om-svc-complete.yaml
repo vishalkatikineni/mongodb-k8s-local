@@ -1,0 +1,40 @@
+---
+# Kubernetes Service for DNS resolution
+apiVersion: v1
+kind: Service
+metadata:
+  name: om-svc
+  namespace: mongodb
+spec:
+  ports:
+  - name: http
+    port: 8080
+    protocol: TCP
+  type: ClusterIP
+  # No selector - Istio ServiceEntry will handle routing
+---
+# ServiceEntry to tell Istio where to route traffic
+apiVersion: networking.istio.io/v1beta1
+kind: ServiceEntry
+metadata:
+  name: om-svc-routing
+  namespace: mongodb
+spec:
+  hosts:
+  - om-svc.mongodb.svc.cluster.local
+  location: MESH_INTERNAL
+  ports:
+  - number: 8080
+    name: http
+    protocol: HTTP
+  resolution: STATIC
+  endpoints:
+  - address: 10.43.127.115
+    labels:
+      security.istio.io/tlsMode: istio
+    network: network1
+    ports:
+      http: 8080
+
+
+
